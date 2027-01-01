@@ -15,4 +15,10 @@
 
     JAVA_HOME=~/.jdks/temurin-21 ./gradlew :app:assembleRelease
 
-Yazı tipleri: Plus Jakarta Sans (OFL), Ubuntu (UFL); lisansları `lisanslar/` içinde.
+## Lisans
+
+Copyright (C) 2027 Abdullah Nil
+
+Kod [GNU GPL v3](LICENSE) ile lisanslıdır. nilHub adı ve logosu bu lisansa dahil değildir.
+
+Yazı tipleri kendi lisanslarındadır: Plus Jakarta Sans (OFL), Ubuntu (UFL); metinleri `lisanslar/` içinde.
