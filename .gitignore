@@ -1,0 +1,9 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.jks
+*.keystore
+imza.properties
+CLAUDE.md
+*.apk
