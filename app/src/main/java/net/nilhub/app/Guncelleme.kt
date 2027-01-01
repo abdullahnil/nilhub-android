@@ -77,7 +77,7 @@ fun GuncellemeKarti() {
             Metin("nilHub ${s.no} çıktı", 14.sp, kalin = 700)
             Metin("İndirip üstüne kur, listen silinmez.", 12.sp, Soluk)
         }
-        Cip("İndir") { c.adresAc(s.adres) }
+        Cip("İndir") { c.disariAc(s.adres) }
         IconButton({ Guncelleme.gec(c) }) { Icon(Icons.Rounded.Close, "Bu sürümü geç", tint = Soluk) }
     }
 }

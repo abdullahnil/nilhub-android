@@ -30,9 +30,15 @@ data class Yapim(
 ) { val anahtar get() = (if (film) "f:" else "d:") + slug }
 
 data class Site(val ad: String, val aciklama: String, val grup: String, val adres: String)
-data class Ders(val id: String, val ad: String, val alt: String, val kapak: String)
+
+/** nilAkademi dersinin kartı (/ders/dersler.json). Döküm ve kalıplar [DersVerisi]'nde. */
+data class Ders(
+    val id: String, val ad: String, val aciklama: String, val seviye: String, val sure: String, val kalip: Int, val kapak: String, val pdf: String,
+) { val alt get() = listOf(seviye, sure).filter(String::isNotEmpty).joinToString(" · ") }
 
 const val SITE = "https://nilhub.net"
+const val AKADEMI = "https://akademi.nilhub.net"
+const val MUZIK_KANAL = "https://music.youtube.com/@nilistatic"
 val TR: Locale = Locale.forLanguageTag("tr")
 val BOLGELER = linkedMapOf("belgeseller" to "Belgeseller", "programlar" to "Programlar", "egitimler" to "Eğitimler", "muzikler" to "Müzik")
 
@@ -83,10 +89,22 @@ class Veri(icerik: JSONObject, akis: JSONObject, dersler: JSONArray) {
     val siteler: List<Site> = (icerik.dizi("siteler") + icerik.dizi("egitimler").filter { it.metin("tur") == "baglanti" })
         .filter { it.metin("adres").startsWith("http") }
         .map { Site(it.metin("ad"), it.metin("aciklama"), it.metin("grup"), it.metin("adres")) }
+        .distinctBy { it.adres }
+    /** Eğitimler bölümüne eklenmiş siteler; Eğitimler sayfasında da görünür. */
+    val egitimSiteleri: List<Site> = icerik.dizi("egitimler").filter { it.metin("tur") == "baglanti" }.map { it.metin("adres") }.toSet()
+        .let { a -> siteler.filter { it.adres in a } }
+    /** Abdullah'ın kendi sayfaları. */
+    val baglantilar: List<Site> = listOfNotNull(
+        Site("abdullahnil.com", "Abdullah'ın kişisel sitesi", "", "https://abdullahnil.com"),
+        Site("nilhub.net", "Bu uygulamanın sitesi", "", SITE),
+        icerik.optJSONObject("trakt")?.takeIf { it.optBoolean("acik") && it.metin("kullanici").isNotEmpty() }
+            ?.let { Site("Trakt", "İzlediği dizi ve filmlerin tamamı", "", "https://trakt.tv/users/" + it.metin("kullanici")) },
+        Site("YouTube Music", "Çalma listeleri", "", MUZIK_KANAL),
+    )
 
     val dersler: List<Ders> = dersler.nesneler().map {
-        val k = it.metin("kapak")
-        Ders(it.metin("id"), it.metin("ad"), listOf(it.metin("seviye"), it.metin("sure")).filter(String::isNotEmpty).joinToString(" · "), if (k.startsWith("/")) SITE + k else k)
+        fun adres(ad: String) = it.metin(ad).let { x -> if (x.startsWith("/")) SITE + x else x }
+        Ders(it.metin("id"), it.metin("ad"), it.metin("aciklama"), it.metin("seviye"), it.metin("sure"), it.optInt("kalip"), adres("kapak"), adres("pdf"))
     }
 
     val yapimlar: List<Yapim> = akis.optJSONObject("trakt")?.let { t ->

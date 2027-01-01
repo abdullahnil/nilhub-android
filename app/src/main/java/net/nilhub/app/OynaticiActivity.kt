@@ -38,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
@@ -79,8 +80,37 @@ suspend fun Context.seriOynat(s: Seri, sira: Int? = null, videoId: String? = nul
 }
 
 suspend fun Context.devamOynat(d: Devam, veri: Veri) {
+    if (d.anahtar.startsWith("a:")) return dersAc(d.anahtar.drop(2), d.ad)
     val s = veri.seri(d.anahtar)
     if (s != null) seriOynat(s, videoId = d.videoId) else oynat(Kuyruk(null, d.ad, listOf(Bolum(d.videoId, d.ad)), 0, alt = d.etiket))
+}
+
+/** YouTube sayfasını taşıyan WebView; oynatıcı ve nilAkademi dersi ortak kullanır. [kopru] sayfada "Android" adıyla durur. */
+@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+fun ComponentActivity.youtubeWeb(kopru: Any) = WebView(this).apply {
+    // WRAP_CONTENT kalırsa sayfadaki yüzde yükseklikler 0 olur, video görünmez
+    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    setBackgroundColor(android.graphics.Color.BLACK)
+    settings.javaScriptEnabled = true
+    settings.domStorageEnabled = true
+    settings.mediaPlaybackRequiresUserGesture = false
+    settings.allowFileAccess = false
+    addJavascriptInterface(kopru, "Android")
+    webViewClient = object : WebViewClient() {
+        // Oynatıcıdaki YouTube bağlantıları uygulamanın içinde değil YouTube'da açılır
+        override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+            if (!r.isForMainFrame) return false
+            if (r.url.scheme == "https") adresAc(r.url.toString())
+            return true
+        }
+        override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { finish(); return true }
+    }
+}
+
+/** Saat ve gezinme çubuklarını gösterir/gizler. */
+fun ComponentActivity.cubuklar(goster: Boolean) = WindowCompat.getInsetsController(window, window.decorView).run {
+    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    if (goster) show(WindowInsetsCompat.Type.systemBars()) else hide(WindowInsetsCompat.Type.systemBars())
 }
 
 class OynaticiActivity : ComponentActivity() {
@@ -203,25 +233,7 @@ setInterval(function(){if(hazir&&p.getPlayerState&&p.getPlayerState()==1)bildir(
 </script><script src="https://www.youtube.com/iframe_api" onerror="Android.hata(0)"></script></html>"""
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun webKur() = WebView(this).apply {
-        // WRAP_CONTENT kalırsa sayfadaki yüzde yükseklikler 0 olur, video görünmez
-        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        setBackgroundColor(android.graphics.Color.BLACK)
-        settings.javaScriptEnabled = true
-        settings.domStorageEnabled = true
-        settings.mediaPlaybackRequiresUserGesture = false
-        settings.allowFileAccess = false
-        addJavascriptInterface(Kopru(), "Android")
-        webViewClient = object : WebViewClient() {
-            // Oynatıcıdaki YouTube bağlantıları uygulamanın içinde değil YouTube'da açılır
-            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
-                if (!r.isForMainFrame) return false
-                if (r.url.scheme == "https") adresAc(r.url.toString())
-                return true
-            }
-            override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { finish(); return true }
-        }
+    private fun webKur() = youtubeWeb(Kopru()).apply {
         webChromeClient = object : WebChromeClient() {
             override fun onShowCustomView(v: View, geri: CustomViewCallback) {
                 if (tamEkranGorunum != null) return geri.onCustomViewHidden()
@@ -240,11 +252,6 @@ setInterval(function(){if(hazir&&p.getPlayerState&&p.getPlayerState()==1)bildir(
     }
 
     // ------------------------------------------------------------ pencere
-    private fun cubuklar(goster: Boolean) = WindowCompat.getInsetsController(window, window.decorView).run {
-        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (goster) show(WindowInsetsCompat.Type.systemBars()) else hide(WindowInsetsCompat.Type.systemBars())
-    }
-
     /** Ana ekrana dönünce video küçük pencerede sürer. */
     override fun onUserLeaveHint() { super.onUserLeaveHint(); kucult() }
 
@@ -288,7 +295,7 @@ setInterval(function(){if(hazir&&p.getPlayerState&&p.getPlayerState()==1)bildir(
                 IconButton({ requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE }) { Icon(Icons.Rounded.Fullscreen, "Tam ekran") }
             }
             Box(if (tam) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16 / 9f)) {
-                AndroidView({ (web.parent as? ViewGroup)?.removeView(web); web }, Modifier.fillMaxSize())
+                AndroidView({ (web.parent as? ViewGroup)?.removeView(web); web }, Modifier.fillMaxSize().clipToBounds())   // boş WebView zeminini sınırının dışına da boyar
                 if (geriSayim > 0) Siradaki()
                 hata?.let { kod -> Column(Modifier.fillMaxSize().background(Zemin), Arrangement.Center, Alignment.CenterHorizontally) {
                     Metin(when (kod) { 0 -> "YouTube'a bağlanılamadı"; 100 -> "Bu video kaldırılmış ya da gizli"; else -> "Bu video yalnızca YouTube'da izlenebiliyor" }, 15.sp, kalin = 600)

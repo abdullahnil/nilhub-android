@@ -41,7 +41,7 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 
 @Composable
-private fun Baslik(ad: String) {
+fun Baslik(ad: String) {
     val geri = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(end = Kenar).height(54.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton({ geri?.onBackPressed() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Geri") }
@@ -157,7 +157,7 @@ fun BolumSatiri(b: Bolum, no: Int, secili: Boolean, tikla: () -> Unit) {
 @Composable
 fun BolgeSayfa(veri: Veri, bolge: String, git: (String) -> Unit) {
     val hepsi = veri.seriler.filter { it.bolge == bolge }
-    val grup = hepsi.map { it.grup }.filter { it.isNotEmpty() }.distinct()
+    val grup = (hepsi.map { it.grup } + if (bolge == "egitimler") veri.egitimSiteleri.map { it.grup } else emptyList()).filter { it.isNotEmpty() }.distinct()
     var secili by rememberSaveable { mutableStateOf("") }
     Column {
         Baslik(BOLGELER[bolge].orEmpty())
@@ -165,7 +165,13 @@ fun BolgeSayfa(veri: Veri, bolge: String, git: (String) -> Unit) {
             item { Cip("Tümü", secili.isEmpty()) { secili = "" } }
             items(grup) { Cip(it, secili == it) { secili = if (secili == it) "" else it } }
         }
-        Izgara { items(hepsi.filter { secili.isEmpty() || it.grup == secili }, key = { it.anahtar }) { SeriKart(it, Modifier.fillMaxWidth(), git) } }
+        val siteler = if (bolge == "egitimler") veri.egitimSiteleri.filter { secili.isEmpty() || it.grup == secili } else emptyList()
+        Izgara {
+            items(hepsi.filter { secili.isEmpty() || it.grup == secili }, key = { it.anahtar }) { SeriKart(it, Modifier.fillMaxWidth(), git) }
+            if (bolge == "muzikler") item(span = { GridItemSpan(maxLineSpan) }) { SiteKart(veri.baglantilar.last()) }
+            if (siteler.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Metin("Siteler", 18.sp, kalin = 700, modifier = Modifier.padding(top = 10.dp)) }
+            items(siteler, key = { it.adres }, span = { GridItemSpan(maxLineSpan) }) { SiteKart(it) }
+        }
     }
 }
 
@@ -308,6 +314,7 @@ fun AraSayfa(veri: Veri, git: (String) -> Unit) {
         if (q.length < 2) null else Sonuc(
             (veri.seriler + veri.kanallar.flatMap { it.seriler }).filter { uyar(it.ad, it.kanal, it.grup, it.aciklama) }.distinctBy { it.anahtar }.take(40),
             veri.kanallar.filter { uyar(it.ad) }.take(20), veri.videolar.filter { uyar(it.baslik, it.kanal) }.take(50), veri.yapimlar.filter { uyar(it.ad, it.digerAd) }.take(20),
+            veri.dersler.filter { uyar(it.ad, it.aciklama, "nilAkademi") }, (veri.siteler + veri.baglantilar).distinctBy { it.adres }.filter { uyar(it.ad, it.aciklama, it.grup) },
         )
     }
     Column(Modifier.statusBarsPadding().imePadding()) {
@@ -322,11 +329,14 @@ fun AraSayfa(veri: Veri, git: (String) -> Unit) {
             if (sonuc == null) {
                 item { Metin("Seçtiklerim", 18.sp, kalin = 700, modifier = Modifier.padding(Kenar, 8.dp)) }
                 items(veri.seriler.filter { it.bolge != "muzikler" }.take(40), key = { it.anahtar }) { s -> SonucSatiri(s.kapak, s.ad, listOf(s.kanal, s.grup).filter { it.isNotEmpty() }.distinct().joinToString(" · ")) { git("seri/${s.anahtar}") } }
-            } else if (sonuc.bos) item { Bos("“${metin.trim()}” bulunamadı", "Arama sitedeki seriler, kanallar, son videolar ve diziler içinde yapılır.") }
+            } else if (sonuc.bos) item { Bos("“${metin.trim()}” bulunamadı", "Arama seriler, kanallar, son videolar, diziler, dersler ve siteler içinde yapılır.") }
             else {
                 item { Raf("Seriler", sonuc.seriler, { it.anahtar }) { SeriKart(it, git = git) } }
+                item { Raf("nilAkademi dersleri", sonuc.dersler, { it.id }) { d -> YatayKart(d.kapak, d.ad, d.alt) { c.dersAc(d.id, d.ad) } } }
                 item { Raf("Diziler ve filmler", sonuc.yapimlar, { it.anahtar }) { AfisKart(it, git = git) } }
                 item { Raf("Kanallar", sonuc.kanallar, { it.id }) { k -> YatayKart(k.videolar.firstOrNull()?.id.orEmpty(), k.ad, veri.kategoriHaritasi[k.kategori]?.ad.orEmpty()) { git("kanal/${k.id}") } } }
+                if (sonuc.siteler.isNotEmpty()) item { Metin("Siteler", 18.sp, kalin = 700, modifier = Modifier.padding(start = Kenar, top = 24.dp, bottom = 2.dp)) }
+                items(sonuc.siteler, key = { "w" + it.adres }) { SiteKart(it, Modifier.padding(Kenar, 5.dp)) }
                 if (sonuc.videolar.isNotEmpty()) item { Metin("Videolar", 18.sp, kalin = 700, modifier = Modifier.padding(start = Kenar, top = 24.dp, bottom = 6.dp)) }
                 items(sonuc.videolar, key = { "v" + it.id }) { v -> SonucSatiri(v.id, v.baslik, v.kanal + " · " + zamanOnce(v.tarih)) { c.videoOynat(v) } }
             }
@@ -334,8 +344,8 @@ fun AraSayfa(veri: Veri, git: (String) -> Unit) {
     }
 }
 
-private class Sonuc(val seriler: List<Seri>, val kanallar: List<Kanal>, val videolar: List<Video>, val yapimlar: List<Yapim>) {
-    val bos get() = seriler.isEmpty() && kanallar.isEmpty() && videolar.isEmpty() && yapimlar.isEmpty()
+private class Sonuc(val seriler: List<Seri>, val kanallar: List<Kanal>, val videolar: List<Video>, val yapimlar: List<Yapim>, val dersler: List<Ders>, val siteler: List<Site>) {
+    val bos get() = seriler.isEmpty() && kanallar.isEmpty() && videolar.isEmpty() && yapimlar.isEmpty() && dersler.isEmpty() && siteler.isEmpty()
 }
 
 @Composable
@@ -400,6 +410,7 @@ fun YapimSayfa(veri: Veri, anahtar: String, git: (String) -> Unit) {
                     if (y.fragman.isNotEmpty()) Dugme("Fragman", Icons.Rounded.PlayArrow, Modifier.weight(1f)) { c.oynat(Kuyruk(null, y.ad, listOf(Bolum(y.fragman, "${y.ad}: fragman")), 0, kaydet = false)) }
                     Dugme("Nerede?", Icons.Rounded.TravelExplore, Modifier.weight(1f), false) { c.adresAc("https://www.justwatch.com/tr/arama?q=" + android.net.Uri.encode(y.ad)) }
                 }
+                Row(Modifier.padding(top = 12.dp)) { Cip("Trakt sayfası") { c.adresAc("https://trakt.tv/${if (y.film) "movies" else "shows"}/${y.slug}") } }
             }
         }
         item { Raf(if (y.film) "Diğer filmler" else "Diğer diziler", veri.yapimlar.filter { it.film == y.film && it.slug != y.slug }, { it.anahtar }) { AfisKart(it, git = git) } }

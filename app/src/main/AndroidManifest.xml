@@ -27,5 +27,17 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:supportsPictureInPicture="true" />
+        <activity
+            android:name=".DersActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="false" />
+        <activity
+            android:name=".TarayiciActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="false" />
+        <activity
+            android:name=".PdfActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="false" />
     </application>
 </manifest>

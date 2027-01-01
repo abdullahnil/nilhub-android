@@ -47,6 +47,7 @@ val Yazi = Color(0xFFF2F3F8)
 val Soluk = Color(0xFF98A2B3)
 val Mor = Color(0xFF8B7CF6)
 val Turkuaz = Color(0xFF2DD4BF)
+val Amber = Color(0xFFF5C451)   // nilAkademi kalıpları
 val Gecis = Brush.linearGradient(listOf(Mor, Turkuaz))
 val Kose = RoundedCornerShape(8.dp)
 val Kenar = 16.dp
@@ -70,6 +71,17 @@ fun Tema(icerik: @Composable () -> Unit) {
 fun Logo(boy: TextUnit = 27.sp) = Text(buildAnnotatedString {
     append("nil"); withStyle(SpanStyle(fontWeight = FontWeight.Bold, brush = Gecis)) { append("Hub") }
 }, fontFamily = Ubuntu, fontSize = boy)
+
+/** Ana sayfanın ve nilAkademi'nin üstünde iki logo yan yana durur: bulunduğun yer parlak, öteki bir dokunuş uzakta. */
+@Composable
+fun LogoKoprusu(akademi: Boolean, gec: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    val oteki = Modifier.clip(Kose).clickable(onClickLabel = if (akademi) "nilHub'a dön" else "nilAkademi'ye geç", onClick = gec).padding(5.dp, 10.dp)
+    val ayrac = @Composable { Box(Modifier.padding(horizontal = 7.dp).size(1.dp, 20.dp).background(Color(0x40FFFFFF))) }
+    if (akademi) {
+        Text("nilHub", oteki, Soluk, fontFamily = Ubuntu, fontSize = 18.sp); ayrac()
+        Text(buildAnnotatedString { append("nil"); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Akademi") } }, fontFamily = Ubuntu, fontSize = 27.sp)
+    } else { Logo(); ayrac(); Text("nilAkademi", oteki, Soluk, fontFamily = Ubuntu, fontSize = 18.sp) }
+}
 
 @Composable
 fun Metin(m: String, boy: TextUnit = 14.sp, renk: Color = Yazi, kalin: Int = 400, satir: Int = Int.MAX_VALUE, modifier: Modifier = Modifier) =

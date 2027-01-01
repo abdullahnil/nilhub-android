@@ -77,12 +77,13 @@ fun AnaSayfa(veri: Veri, git: (String) -> Unit) {
                 item("ust") {
                     Column(Modifier.statusBarsPadding()) {
                         Row(Modifier.fillMaxWidth().padding(start = Kenar, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Logo(); Spacer(Modifier.weight(1f))
+                            LogoKoprusu(false) { git("akademi") }; Spacer(Modifier.weight(1f))
                             IconButton({ git("ara") }) { Icon(Icons.Rounded.Search, "Ara") }
                         }
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Kenar, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
                             for ((id, ad) in BOLGELER) if (veri.seriler.any { it.bolge == id }) Cip(ad) { git("bolge/$id") }
                             Cip("Kategoriler") { git("kategoriler") }
+                            Cip("Web") { git("web") }
                         }
                         if (Depo.hata) Metin("Bağlantı yok, son kaydedilen içerik gösteriliyor. Yenilemek için aşağı çek.", 12.5.sp, Soluk, modifier = Modifier.padding(Kenar, 4.dp, Kenar, 10.dp))
                     }
@@ -110,12 +111,12 @@ fun AnaSayfa(veri: Veri, git: (String) -> Unit) {
                         veri.arsiv?.let { a -> Raf(a.ad, a.videolar, { it.id }, { git("kanal/${a.id}") }) { v -> YatayKart(v.id, v.baslik, zamanOnce(v.tarih), oran = Depo.konumlar[v.id]?.oran ?: 0f) { c.videoOynat(v) } } }
                     }
                 }
-                item("akademi") { Raf("nilAkademi", veri.dersler, { it.id }) { d -> YatayKart(d.kapak, d.ad, d.alt, Modifier.width(230.dp)) { c.adresAc("https://akademi.nilhub.net/${d.id}") } } }
+                item("akademi") { Raf("nilAkademi", veri.dersler, { it.id }, { git("akademi") }) { d -> YatayKart(d.kapak, d.ad, d.alt, Modifier.width(230.dp)) { c.dersAc(d.id, d.ad) } } }
                 item("diziler") { Raf("Diziler", veri.yapimlar.filter { !it.film }, { it.anahtar }, { git("yapimlar/dizi") }) { AfisKart(it, git = git) } }
                 item("filmler") { Raf("Filmler", veri.yapimlar.filter { it.film }, { it.anahtar }, { git("yapimlar/film") }) { AfisKart(it, git = git) } }
                 item("muzik") { Raf("Müzik", veri.seriler.filter { it.bolge == "muzikler" }, { it.anahtar }, { git("bolge/muzikler") }) { SeriKart(it, Modifier.width(140.dp), git) } }
                 item("web") {
-                    Raf("Web'den seçtiklerim", veri.siteler, { it.adres }) { s ->
+                    Raf("Web'den seçtiklerim", veri.siteler, { it.adres }, { git("web") }) { s ->
                         Column(Modifier.size(210.dp, 104.dp).clip(Kose).background(Yuzey).border(1.dp, Color(0x12FFFFFF), Kose).clickable { c.adresAc(s.adres) }.padding(12.dp)) {
                             Metin(s.ad, 13.5.sp, kalin = 700, satir = 2)
                             Metin(s.aciklama.ifEmpty { s.grup }, 12.sp, Soluk, satir = 2, modifier = Modifier.padding(top = 4.dp))

@@ -50,6 +50,8 @@ object Depo {
         listem += oku("listem").map { Kayit(it.metin("a"), it.metin("ad"), it.metin("alt"), it.metin("k")) }
         devam += oku("devam").map { Devam(it.metin("a"), it.metin("ad"), it.metin("e"), it.metin("v"), it.optLong("z")) }
         ayar.getStringSet("acilmayan", null)?.forEach { acilmayan[it] = true }
+        trKip = ayar.getInt("trKip", 0)
+        ayar.all.forEach { (k, v) -> if (k.startsWith("ogrenildi:")) (v as? Set<*>)?.let { s -> ogrenilen[k.substringAfter(":")] = s.mapNotNull { it.toString().toIntOrNull() }.toSet() } }
         oku("konum").forEach { konumlar[it.metin("v")] = Konum(it.optInt("s"), it.optInt("t")) }
     }
 
@@ -104,6 +106,27 @@ object Depo {
                     .also { l -> if (l.isNotEmpty()) synchronized(bolumOnbellek) { bolumOnbellek[s.listeId] = l } }
             }.getOrNull()
         }
+    }
+
+    // ------------------------------------------------------------ nilAkademi
+    /** Ders başına öğrenildi işaretli kalıplar. */
+    private val ogrenilen = mutableStateMapOf<String, Set<Int>>()
+    fun ogrenilen(ders: String): Set<Int> = ogrenilen[ders].orEmpty()
+    fun ogrenildiYap(ders: String, kalip: Int, ogrenildi: Boolean) {
+        val s = if (ogrenildi) ogrenilen(ders) + kalip else ogrenilen(ders) - kalip
+        ogrenilen[ders] = s
+        ayar.edit { putStringSet("ogrenildi:$ders", s.map { it.toString() }.toSet()) }
+    }
+    /** Derste Türkçe satır: 0 açık, 1 bulanık, 2 kapalı. */
+    var trKip by mutableStateOf(0); private set
+    fun trKipYap(k: Int) { trKip = k; ayar.edit { putInt("trKip", k) } }
+
+    /** Dersin dökümü ve kalıpları. Bağlantı yoksa telefondaki son kopya. */
+    suspend fun ders(id: String): DersVerisi? = withContext(Dispatchers.IO) {
+        if (!Regex("[a-z0-9-]+").matches(id)) return@withContext null
+        val dosya = File(klasor, "ders-$id.json")
+        runCatching { indir("/ders/veri/$id.json").let { m -> DersVerisi(JSONObject(m)).also { dosya.writeText(m) } } }.getOrNull()
+            ?: runCatching { DersVerisi(JSONObject(dosya.readText())) }.getOrNull()
     }
 
     // ------------------------------------------------------------ listem

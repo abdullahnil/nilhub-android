@@ -1,5 +1,6 @@
 package net.nilhub.app
 
+import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -97,6 +98,8 @@ private fun Kok(hedef: String?, hedefAlindi: () -> Unit) {
                     "yeni" -> YeniSayfa(veri, git)
                     "ara" -> AraSayfa(veri, git)
                     "benim" -> BenimSayfa(veri, git)
+                    "akademi" -> AkademiSayfa(veri)
+                    "web" -> WebSayfa(veri)
                     "seri" -> SeriSayfa(veri, kim, git)
                     "bolge" -> BolgeSayfa(veri, kim, git)
                     "kategoriler" -> KategorilerSayfa(veri, git)
@@ -126,7 +129,17 @@ private fun Kok(hedef: String?, hedefAlindi: () -> Unit) {
 }
 
 // ---------------------------------------------------------------- dışarı açılanlar
+private val DISARIDA = setOf("youtube.com", "youtu.be", "play.google.com")
+
+/** Bağlantılar uygulamanın içinde açılır; YouTube gibi kendi uygulaması olanlar oraya gider. */
 fun Context.adresAc(adres: String) {
+    val u = Uri.parse(adres)
+    val ev = u.host.orEmpty().lowercase()
+    if (u.scheme != "https" || DISARIDA.any { ev == it || ev.endsWith(".$it") }) disariAc(adres)
+    else startActivity(Intent(this, TarayiciActivity::class.java).putExtra("adres", adres), ActivityOptions.makeCustomAnimation(this, R.anim.alttan_gir, R.anim.dur).toBundle())
+}
+
+fun Context.disariAc(adres: String) {
     runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(adres))) }
         .onFailure { android.widget.Toast.makeText(this, "Bu bağlantıyı açacak uygulama yok", android.widget.Toast.LENGTH_SHORT).show() }
 }
