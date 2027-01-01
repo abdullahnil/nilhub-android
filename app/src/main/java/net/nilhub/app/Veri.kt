@@ -13,6 +13,7 @@ data class Bolum(val id: String, val ad: String, val sezon: Int = 0)
 data class Seri(
     val anahtar: String, val ad: String, val aciklama: String, val grup: String, val kanal: String,
     val bolge: String, val kapak: String, val sayi: Int, val videolar: List<Bolum>, val listeId: String?,
+    val ilk: String = videolar.firstOrNull()?.id ?: kapak,
 )
 
 data class Video(
@@ -36,6 +37,8 @@ val TR: Locale = Locale.forLanguageTag("tr")
 val BOLGELER = linkedMapOf("belgeseller" to "Belgeseller", "programlar" to "Programlar", "egitimler" to "Eğitimler", "muzikler" to "Müzik")
 
 class Veri(icerik: JSONObject, akis: JSONObject, dersler: JSONArray) {
+    /** Gömülü oynatıcıda açılmayan bölümler (yaş sınırı, gömme yasağı); sunucu denetler. */
+    val oynamaz: Set<String> = akis.optJSONArray("oynamaz")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }.orEmpty()
     val kategoriler: List<Kategori> = icerik.dizi("kategoriler").map { Kategori(it.metin("id"), it.metin("ad"), renkCoz(it.metin("renk"))) }
     val kategoriHaritasi = kategoriler.associateBy { it.id }
 
@@ -61,7 +64,7 @@ class Veri(icerik: JSONObject, akis: JSONObject, dersler: JSONArray) {
                         val l = ozet[o.metin("id")]
                         Seri("l:" + o.metin("id"), o.metin("ad"), o.metin("aciklama"), o.metin("grup"),
                             o.metin("kanal").ifEmpty { l?.metin("kanal").orEmpty() }, bolge, l?.metin("kapak").orEmpty(),
-                            l?.optInt("sayi") ?: 0, emptyList(), o.metin("id"))
+                            l?.optInt("sayi") ?: 0, emptyList(), o.metin("id"), l?.metin("ilk").orEmpty().ifEmpty { l?.metin("kapak").orEmpty() })
                     }
                     "seri" -> {
                         val v = o.dizi("videolar").map { Bolum(it.metin("id"), it.metin("ad"), it.optInt("sezon")) }

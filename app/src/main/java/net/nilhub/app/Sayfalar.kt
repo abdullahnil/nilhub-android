@@ -146,7 +146,8 @@ fun BolumSatiri(b: Bolum, no: Int, secili: Boolean, tikla: () -> Unit) {
         }
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Metin(if (b.ad.isEmpty()) "$no. bölüm" else "$no. ${b.ad}", 14.sp, if (k?.bitti == true) Soluk else Yazi, 600, 3)
-            if (k?.bitti == true) Metin("✓ İzlendi", 12.sp, Turkuaz, 500)
+            if (Depo.oynamaz(b.id)) Metin("Yalnızca YouTube'da açılıyor", 12.sp, Color(0xFFFBBF24), 500)
+            else if (k?.bitti == true) Metin("✓ İzlendi", 12.sp, Turkuaz, 500)
             else if (k != null && k.sure > 60) Metin("${(k.sure - k.sn) / 60} dk kaldı", 12.sp, Soluk, 500)
         }
     }
@@ -361,6 +362,7 @@ fun BenimSayfa(veri: Veri, git: (String) -> Unit) {
             Column(Modifier.padding(Kenar, 32.dp)) {
                 Metin("Listen ve izleme geçmişin bu telefonda durur, nilHub sunucusuna gönderilmez.", 12.5.sp, Soluk)
                 Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) { Cip("nilhub.net") { c.adresAc(SITE) }; Cip("abdullahnil.com") { c.adresAc("https://abdullahnil.com") } }
+                Metin("Sürüm ${BuildConfig.VERSION_NAME}", 12.sp, Soluk, modifier = Modifier.padding(top = 14.dp))
             }
         }
     }

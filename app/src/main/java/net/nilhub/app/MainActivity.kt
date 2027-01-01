@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); i.getStringExtra("yol")?.let { hedef = it } }
-    override fun onStart() { super.onStart(); lifecycleScope.launch { Depo.yukle() } }
+    override fun onStart() { super.onStart(); lifecycleScope.launch { Depo.yukle() }; lifecycleScope.launch { Guncelleme.denetle(this@MainActivity) } }
 }
 
 private val SEKMELER = listOf(

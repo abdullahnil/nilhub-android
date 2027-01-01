@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.random.Random
@@ -52,10 +54,13 @@ fun AnaSayfa(veri: Veri, git: (String) -> Unit) {
     val kapsam = rememberCoroutineScope()
     val liste = rememberLazyListState()
     // Vitrin her gün değişir, gün içinde sabit kalır
-    val vitrin = remember(veri) { veri.seriler.filter { it.bolge == "belgeseller" && it.kapak.isNotEmpty() }.shuffled(Random(LocalDate.now().toEpochDay())).take(6) }
+    val vitrin = remember(veri) { veri.seriler.filter { it.bolge == "belgeseller" && it.kapak.isNotEmpty() && !Depo.oynamaz(it.ilk) }.shuffled(Random(LocalDate.now().toEpochDay())).take(6) }
     val pager = rememberPagerState { vitrin.size }
     val raflar = remember(veri) { listOf("belgeseller", "programlar", "egitimler").associateWith { gruplar(veri, it) } }
     val sonlar = remember(veri) { veri.videolar.take(25) }
+
+    var secim by remember { mutableStateOf<Seri?>(null) }
+    secim?.let { s -> SecimPenceresi(s, { secim = rastgele(veri, s) }, { secim = null }, git) }
 
     Box(Modifier.fillMaxSize()) {
         // Vitrindeki kapağın rengi sayfanın üstüne yayılır
@@ -82,11 +87,15 @@ fun AnaSayfa(veri: Veri, git: (String) -> Unit) {
                         if (Depo.hata) Metin("Bağlantı yok, son kaydedilen içerik gösteriliyor. Yenilemek için aşağı çek.", 12.5.sp, Soluk, modifier = Modifier.padding(Kenar, 4.dp, Kenar, 10.dp))
                     }
                 }
+                item("guncelleme") { GuncellemeKarti() }
                 item("vitrin") {
                     HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 22.dp), pageSpacing = 12.dp) { VitrinKart(vitrin[it], git) }
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.Center) {
                         repeat(vitrin.size) { Box(Modifier.padding(3.dp).size(if (it == pager.currentPage) 16.dp else 5.dp, 5.dp).background(if (it == pager.currentPage) Yazi else Color(0x55FFFFFF), RoundedCornerShape(50))) }
                     }
+                }
+                item("sec") {
+                    Box(Modifier.fillMaxWidth().padding(top = 14.dp), Alignment.Center) { Dugme("Bana bir şey seç", Icons.Rounded.Shuffle, ana = false) { secim = rastgele(veri, null) } }
                 }
                 item("devam") { DevamRafi(veri) }
                 item("listem") { Raf("Listem", Depo.listem.toList(), { it.anahtar }, { git("benim") }) { KayitKart(it, veri, git) } }
@@ -113,6 +122,32 @@ fun AnaSayfa(veri: Veri, git: (String) -> Unit) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Henüz başlanmamış, ilk bölümü açılan bir belgesel ya da program. */
+private fun rastgele(veri: Veri, onceki: Seri?): Seri? {
+    val hepsi = veri.seriler.filter { (it.bolge == "belgeseller" || it.bolge == "programlar") && it.kapak.isNotEmpty() && !Depo.oynamaz(it.ilk) && it != onceki }
+    val baslanan = Depo.devam.map { it.anahtar }.toSet()
+    return hepsi.filter { it.anahtar !in baslanan }.randomOrNull() ?: hepsi.randomOrNull() ?: onceki
+}
+
+@Composable
+private fun SecimPenceresi(s: Seri, baska: () -> Unit, kapat: () -> Unit, git: (String) -> Unit) {
+    val c = LocalContext.current
+    val kapsam = rememberCoroutineScope()
+    Dialog(kapat) {
+        Column(Modifier.clip(RoundedCornerShape(16.dp)).background(Yuzey)) {
+            Kapak(s.kapak, Modifier.fillMaxWidth().aspectRatio(16 / 9f).clickable { kapat(); git("seri/${s.anahtar}") }, buyuk = true)
+            Column(Modifier.padding(16.dp)) {
+                Metin(s.ad, 20.sp, kalin = 800, satir = 3)
+                Metin(listOf(s.kanal, s.grup, if (s.sayi > 0) "${s.sayi} bölüm" else "").filter { it.isNotEmpty() }.distinct().joinToString("  •  "), 12.5.sp, Soluk, 500, 2, Modifier.padding(top = 4.dp))
+                if (s.aciklama.isNotEmpty()) Metin(s.aciklama, 13.5.sp, satir = 4, modifier = Modifier.padding(top = 10.dp))
+                // Pencere kapanınca kapsamı da biter; oynatıcı açıldıktan sonra kapatılır
+                Dugme("Oynat", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth().padding(top = 16.dp)) { kapsam.launch { c.seriOynat(s); kapat() } }
+                Dugme("Başka bir şey", Icons.Rounded.Shuffle, Modifier.fillMaxWidth().padding(top = 8.dp), false, baska)
             }
         }
     }

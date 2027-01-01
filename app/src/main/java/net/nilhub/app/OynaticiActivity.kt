@@ -1,6 +1,7 @@
 package net.nilhub.app
 
 import android.annotation.SuppressLint
+import android.app.ActivityOptions
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
@@ -62,7 +63,11 @@ private fun kuyrukCoz(s: String): Kuyruk = JSONObject(s).run {
     Kuyruk(metin("seri").ifEmpty { null }, metin("baslik"), dizi("b").map { Bolum(it.metin("i"), it.metin("a"), it.optInt("s")) }, optInt("sira"), metin("alt"), optBoolean("kaydet"), metin("liste").ifEmpty { null })
 }
 
-fun Context.oynat(k: Kuyruk) = startActivity(Intent(this, OynaticiActivity::class.java).putExtra("kuyruk", k.json()))
+/** Oynatıcı aynı pencerede alttan kayarak açılır. */
+fun Context.oynat(k: Kuyruk) = startActivity(
+    Intent(this, OynaticiActivity::class.java).putExtra("kuyruk", k.json()),
+    ActivityOptions.makeCustomAnimation(this, R.anim.alttan_gir, R.anim.dur).toBundle(),
+)
 fun Context.videoOynat(v: Video) = oynat(Kuyruk(null, v.baslik, listOf(Bolum(v.id, v.baslik)), 0, alt = v.kanal))
 
 /** [sira] verilmezse kaldığın bölümden, hiç izlenmediyse baştan başlar. */
@@ -157,9 +162,11 @@ class OynaticiActivity : ComponentActivity() {
         }
         @JavascriptInterface fun durum(d: Int) = runOnUiThread {
             oynuyor = d == 1 || d == 3
-            when (d) { 1 -> { hata = null; geriSayim = 0; basladiYaz() }; 2 -> Depo.konumlariSakla(); 0 -> bitti() }
+            when (d) { 1 -> { hata = null; geriSayim = 0; simdiki?.let { Depo.oynamazYap(it.id, false) }; basladiYaz() }; 2 -> Depo.konumlariSakla(); 0 -> bitti() }
         }
-        @JavascriptInterface fun hata(kod: Int) = runOnUiThread { android.util.Log.w("nilHub", "YouTube hatası $kod: ${simdiki?.id}"); oynuyor = false; hata = kod }
+        @JavascriptInterface fun hata(kod: Int) = runOnUiThread { android.util.Log.w("nilHub", "YouTube hatası $kod: ${simdiki?.id}"); oynuyor = false; hata = kod
+            if (kod == 100 || kod == 101 || kod == 150) simdiki?.let { Depo.oynamazYap(it.id, true) }
+        }
         /** Bölüm adlarını sunucunun bilmediği kanal serileri: sıralama YouTube'dan gelir. */
         @JavascriptInterface fun liste(json: String) = runOnUiThread {
             val a = runCatching { JSONArray(json) }.getOrNull() ?: return@runOnUiThread
@@ -244,7 +251,16 @@ setInterval(function(){if(hazir&&p.getPlayerState&&p.getPlayerState()==1)bildir(
     private fun kucult(): Boolean =
         oynuyor && packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
             runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }.getOrDefault(false)
-    override fun onPictureInPictureModeChanged(k: Boolean, c: Configuration) { super.onPictureInPictureModeChanged(k, c); kucuk = k; if (k) geriSayim = 0 }
+    override fun onPictureInPictureModeChanged(k: Boolean, c: Configuration) {
+        super.onPictureInPictureModeChanged(k, c); kucuk = k
+        if (k) geriSayim = 0
+        else if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) finish()   // küçük pencere çarpıyla kapatıldı
+    }
+
+    override fun finish() {
+        super.finish()
+        @Suppress("DEPRECATION") overridePendingTransition(R.anim.dur, R.anim.alta_cik)
+    }
 
     override fun onPause() { super.onPause(); if (!isInPictureInPictureMode) web.evaluateJavascript("duraklat()", null); Depo.konumlariSakla() }
     // Küçük pencere kapatılınca ya da uygulama arkaya gidince ses arkada sürmesin

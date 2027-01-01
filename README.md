@@ -5,6 +5,8 @@
 - Günlük değişen vitrin, raflar, kategoriler, arama
 - Kaldığın yerden devam, otomatik sonraki bölüm, tam ekran, küçük pencere
 - Listem ve kanal takibi; yeni bölümde bildirim (telefon 6 saatte bir siteye bakar)
+- "Bana bir şey seç": seçkiden rastgele bir seri
+- Yeni sürüm çıkınca haber verir (günde bir GitHub'a bakar)
 - İnternet yokken son kaydedilen içerikle açılır
 
 İçerik sitenin herkese açık API'lerinden gelir; videolar YouTube'un kendi gömülü oynatıcısında açılır.

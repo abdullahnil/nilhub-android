@@ -36,6 +36,8 @@ object Depo {
     val listem = mutableStateListOf<Kayit>()
     val devam = mutableStateListOf<Devam>()
     val konumlar = mutableStateMapOf<String, Konum>()
+    /** Bu telefonda açılmadığı görülen videolar (sunucunun listesine ek: ülke engeli, kanal videoları). */
+    private val acilmayan = mutableStateMapOf<String, Boolean>()
     private val bolumOnbellek = HashMap<String, List<Bolum>>()
     private lateinit var ayar: SharedPreferences
     private lateinit var klasor: File
@@ -47,6 +49,7 @@ object Depo {
         fun oku(ad: String) = runCatching { JSONArray(ayar.getString(ad, "[]")).nesneler() }.getOrDefault(emptyList())
         listem += oku("listem").map { Kayit(it.metin("a"), it.metin("ad"), it.metin("alt"), it.metin("k")) }
         devam += oku("devam").map { Devam(it.metin("a"), it.metin("ad"), it.metin("e"), it.metin("v"), it.optLong("z")) }
+        ayar.getStringSet("acilmayan", null)?.forEach { acilmayan[it] = true }
         oku("konum").forEach { konumlar[it.metin("v")] = Konum(it.optInt("s"), it.optInt("t")) }
     }
 
@@ -112,6 +115,12 @@ object Depo {
     }
 
     // ------------------------------------------------------------ izleme
+    fun oynamaz(id: String) = id in acilmayan || veri?.oynamaz?.contains(id) == true
+    fun oynamazYap(id: String, oynamaz: Boolean) {
+        if (oynamaz == (id in acilmayan)) return
+        if (oynamaz) acilmayan[id] = true else acilmayan.remove(id)
+        ayar.edit { putStringSet("acilmayan", acilmayan.keys.toSet()) }
+    }
     fun basladi(d: Devam) { devam.removeAll { it.anahtar == d.anahtar }; devam.add(0, d); while (devam.size > 40) devam.removeAt(devam.lastIndex); devamYaz() }
     fun devamSil(anahtar: String) { devam.removeAll { it.anahtar == anahtar }; devamYaz() }
     fun konumYaz(id: String, k: Konum) { konumlar[id] = k }
