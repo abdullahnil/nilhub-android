@@ -13,6 +13,10 @@
 
 İçerik sitenin herkese açık API'lerinden gelir; videolar YouTube'un kendi gömülü oynatıcısında açılır.
 
+## Kurulum
+
+[Son sürümün](https://github.com/abdullahnil/nilhub-android/releases/latest) APK'sını indirip aç. Güncellemeleri [Obtainium](https://github.com/ImranR98/Obtainium) ile izlemek için uygulama adresi olarak `https://github.com/abdullahnil/nilhub-android` ekle.
+
 ## Derleme
 
 `local.properties` içinde `sdk.dir`, JDK 17 ya da 21:
